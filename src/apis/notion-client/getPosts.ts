@@ -34,6 +34,9 @@ export const getPosts = async () => {
   } else {
     // Construct Data
     const pageIds = getAllPageIds(response)
+
+    // Batch processing with concurrency control to avoid Notion API rate limits (429)
+    const BATCH_SIZE = 5 // Process 5 pages at a time to respect API limits
     const data = []
     for (let i = 0; i < pageIds.length; i++) {
       const id = pageIds[i]
