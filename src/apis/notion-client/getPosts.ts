@@ -17,11 +17,24 @@ export const getPosts = async () => {
 
   const response = await api.getPage(id)
   id = idToUuid(id)
-  const collection = Object.values(response.collection)[0]?.value
+
+  const collectionRaw = Object.values(response.collection)[0]
+  // Handle both old format (Collection) and new format ({ role, value: Collection })
+  const collectionValue = collectionRaw?.value as any
+  const collection = collectionValue?.schema
+    ? collectionValue
+    : collectionValue?.value || collectionValue
+
   const block = response.block
   const schema = collection?.schema
 
-  const rawMetadata = block[id].value
+  // Handle new block format where value may be nested: { value: { value: Block, role } }
+  const getBlockValue = (blockId: string) => {
+    const b = block[blockId]?.value as any
+    return b?.type ? b : b?.value || b
+  }
+
+  const rawMetadata = getBlockValue(id)
 
   // Check Type
   if (
@@ -35,13 +48,14 @@ export const getPosts = async () => {
     const data = []
     for (let i = 0; i < pageIds.length; i++) {
       const id = pageIds[i]
+      const blockValue = getBlockValue(id)
       const properties = (await getPageProperties(id, block, schema)) || null
       // Add fullwidth, createdtime to properties
       properties.createdTime = new Date(
-        block[id].value?.created_time
+        blockValue?.created_time
       ).toString()
       properties.fullWidth =
-        (block[id].value?.format as any)?.page_full_width ?? false
+        (blockValue?.format as any)?.page_full_width ?? false
 
       data.push(properties)
     }
